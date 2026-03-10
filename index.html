@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DEX Trailing Stop & Profit Lock</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .card {
+            background: white;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+        .input-group {
+            margin-bottom: 16px;
+        }
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+        button {
+            padding: 12px 20px;
+            border-radius: 8px;
+            border: none;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #2563eb;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+        .btn-secondary {
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+        }
+        .btn-secondary:hover {
+            background: #e2e8f0;
+        }
+        .stat-box {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-radius: 10px;
+            padding: 16px;
+            border: 1px solid #e2e8f0;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #64748b;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+            letter-spacing: 0.5px;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .stat-value.positive { color: #10b981; }
+        .stat-value.negative { color: #ef4444; }
+        .stat-value.warning { color: #f59e0b; }
+        .section-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid #3b82f6;
+            padding-bottom: 10px;
+        }
+        .strategy-row {
+            background: #f8fafc;
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 12px;
+            border-left: 4px solid #3b82f6;
+        }
+        .strategy-row.tp { border-left-color: #10b981; }
+        .strategy-row.sl { border-left-color: #ef4444; }
+        .strategy-row.trigger { border-left-color: #f59e0b; }
+        .trigger-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+        }
+        .trigger-table th, .trigger-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 13px;
+        }
+        .trigger-table th {
+            background: #f1f5f9;
+            font-weight: 600;
+            color: #334155;
+        }
+        .trigger-table tr:last-child td {
+            border-bottom: none;
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .badge-tp { background: #d1fae5; color: #065f46; }
+        .badge-sl { background: #fee2e2; color: #7f1d1d; }
+        .badge-stop { background: #fef08a; color: #713f12; }
+        .price-tracker {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .price-tracker-title {
+            font-size: 12px;
+            font-weight: 600;
+            opacity: 0.9;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+        .price-tracker-value {
+            font-size: 32px;
+            font-weight: 700;
+        }
+        .price-tracker-change {
+            font-size: 14px;
+            margin-top: 8px;
+            opacity: 0.95;
+        }
+        .tooltip {
+            position: relative;
+            display: inline-block;
+            cursor: help;
+            color: #3b82f6;
+            font-weight: 600;
+            font-size: 12px;
+            margin-left: 4px;
+        }
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            background-color: #1e293b;
+            color: white;
+            text-align: left;
+            border-radius: 6px;
+            padding: 10px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 0;
+            white-space: nowrap;
+            font-size: 11px;
+            font-weight: 400;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        .tooltip .tooltiptext::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 10px;
+            border: 5px solid transparent;
+            border-top-color: #1e293b;
+        }
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+        }
+        .alert {
+            padding: 14px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            border-left: 4px solid;
+        }
+        .alert.info {
+            background: #eff6ff;
+            border-color: #3b82f6;
+            color: #1e40af;
+        }
+        .alert.warning {
+            background: #fffbeb;
+            border-color: #f59e0b;
+            color: #92400e;
+        }
+        .chart-note {
+            background: #f3f4f6;
+            border-radius: 8px;
+            padding: 14px;
+            margin-top: 12px;
+            border-left: 4px solid #6b7280;
+            font-size: 13px;
+            color: #374151;
+            line-height: 1.5;
+        }
+        @media (max-width: 1024px) {
+            .grid-3 {
+                grid-template-columns: 1fr 1fr;
+            }
+            .grid-3 > :nth-child(3) {
+                grid-column: 1 / -1;
+            }
+        }
+        @media (max-width: 640px) {
+            .grid-2, .grid-3 {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div style="margin-bottom: 32px;">
+            <h1 style="font-size: 32px; font-weight: 700; color: #0f172a; margin-bottom: 8px;">
+                DEX Trailing Stop & Profit Lock
+            </h1>
+            <p style="font-size: 14px; color: #64748b; line-height: 1.6;">
+                High-volatility memecoin strategy with exact % triggers, partial exits, and ATR-like trailing logic.
+                Track from local high, manage risk, maximize pump captures.
+            </p>
+        </div>
+
+        <!-- Entry Setup -->
+        <div class="card">
+            <h2 class="section-title">Trade Entry Setup</h2>
+            <div class="grid-3">
+                <div class="input-group">
+                    <label>Entry Price ($)
+                        <span class="tooltip">?
+                            <span class="tooltiptext">Your buy-in price on DEX</span>
+                        </span>
+                    </label>
+                    <input type="number" id="entryPrice" placeholder="0.00000500" step="0.00000001" value="0.00000500">
+                </div>
+                <div class="input-group">
+                    <label>Entry Amount (Tokens)
+                        <span class="tooltip">?
+                            <span class="tooltiptext">Total tokens purchased</span>
+                        </span>
+                    </label>
+                    <input type="number" id="entryAmount" placeholder="1000000" step="1" value="1000000">
+                </div>
+                <div class="input-group">
+                    <label>Stop Loss Type
+                        <span class="tooltip">?
+                            <span class="tooltiptext">% Drop: from entry | ATR-like: dynamic based on volatility</span>
+                        </span>
+                    </label>
+                    <select id="slType">
+                        <option value="percent">% Drop from Entry</option>
+                        <option value="atr">ATR-Like (Volatility)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="input-group">
+                    <label>Initial Stop Loss (%)
+                        <span class="tooltip">?
+                            <span class="tooltiptext">Hard stop at this % below entry</span>
+                        </span>
+                    </label>
+                    <input type="number" id="initialSL" placeholder="8" step="0.5" value="8">
+                </div>
+                <div class="input-group">
+                    <label>Current Price ($)
+                        <span class="tooltip">?
+                            <span class="tooltiptext">Real-time price from DexScreener</span>
+                        </span>
+                    </label>
+                    <input type="number" id="currentPrice" placeholder="0.00001200" step="0.00000001" value="0.00001200">
+                </div>
+            </div>
+
+            <button class="btn-primary" onclick="calculateStrategy()" style="width: 100%; margin-top: 12px;">
+                Calculate Strategy
+            </button>
+        </div>
+
+        <!-- Live Price Tracker -->
+        <div id="trackerContainer" style="display: none;">
+            <div class="price-tracker">
+                <div class="price-tracker-title">Current Price</div>
+                <div class="price-tracker-value">$<span id="trackerPrice">0</span></div>
+                <div class="price-tracker-change">
+                    <span id="trackerGain"></span> from entry
+                    <br>
+                    <span id="trackerFromHigh"></span> from local high
+                </div>
+            </div>
+        </div>
+
+        <!-- Strategy Output -->
+        <div id="output" style="display: none;">
+            <!-- Position Summary -->
+            <div class="card">
+                <h2 class="section-title">Position Summary</h2>
+                <div class="grid-3">
+                    <div class="stat-box">
+                        <div class="stat-label">Entry Value</div>
+                        <div class="stat-value">$<span id="positionValue">0</span></div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Current Gain/Loss</div>
+                        <div class="stat-value" id="currentGainLoss">+$0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Current Return %</div>
+                        <div class="stat-value" id="returnPercent">+0%</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trigger Levels -->
+            <div class="card">
+                <h2 class="section-title">Trigger Levels from Local High</h2>
+                <div class="alert info">
+                    <strong>How it works:</strong> Track your position's local high (ATH since entry). When price drops X%, 
+                    execute the corresponding action. Move stops as price creates new highs.
+                </div>
+
+                <div id="triggerLevels"></div>
+
+                <div class="chart-note">
+                    <strong>📊 DexScreener Setup:</strong> Open chart, click "Local High" marker. Watch for price drops from that level.
+                    When drop hits a trigger threshold, execute the action listed. Keep ATH updated as price pumps.
+                </div>
+            </div>
+
+            <!-- Partial Take Profit Strategy -->
+            <div class="card">
+                <h2 class="section-title">Partial Take Profit (Greed Manager)</h2>
+                <div class="alert info">
+                    <strong>Strategy:</strong> Lock profits in stages as price climbs. Each tier sells a % of remaining 
+                    position, moves stop closer to breakeven+buffer.
+                </div>
+
+                <div id="profitTiers"></div>
+            </div>
+
+            <!-- Trailing Stop Logic -->
+            <div class="card">
+                <h2 class="section-title">Trailing Stop Evolution</h2>
+                <div class="alert info">
+                    <strong>Goal:</strong> Protect gains while riding the pump. Stop trails behind local high as ATH updates.
+                </div>
+
+                <table class="trigger-table">
+                    <thead>
+                        <tr>
+                            <th>Phase</th>
+                            <th>Condition</th>
+                            <th>Stop Position</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><span class="badge badge-sl">ENTRY</span></td>
+                            <td>At entry</td>
+                            <td id="phase1Stop">-8%</td>
+                            <td>Hard stop, no adjustment</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-stop">BREAKEVEN</span></td>
+                            <td id="phase2Trigger">+50% from entry</td>
+                            <td id="phase2Stop">Entry +2%</td>
+                            <td>Move stop to breakeven+buffer (protect profit)</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-tp">TRAIL</span></td>
+                            <td id="phase3Trigger">+100% from entry</td>
+                            <td id="phase3Stop">-8% from ATH</td>
+                            <td>Trailing: -8% below whatever new high price makes</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-tp">LOCKED</span></td>
+                            <td id="phase4Trigger">+200% from entry</td>
+                            <td id="phase4Stop">-5% from ATH</td>
+                            <td>Aggressive: tighter trail, expect exits near TP1</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Risk Management -->
+            <div class="card">
+                <h2 class="section-title">Risk Management Rules</h2>
+
+                <div class="strategy-row">
+                    <strong style="display: block; margin-bottom: 8px;">🛑 Stop Loss Rules</strong>
+                    <ul style="font-size: 13px; color: #475569; margin-left: 16px; line-height: 1.6;">
+                        <li><strong>Never</strong> move stop lower than entry SL initially</li>
+                        <li>Only move stops UP (tighter) as price climbs</li>
+                        <li>Once at breakeven+buffer, stop only moves higher</li>
+                        <li>If rug suspected: exit 100% immediately</li>
+                        <li>If exchange down/slippage extreme: use market exit</li>
+                    </ul>
+                </div>
+
+                <div class="strategy-row" style="border-left-color: #10b981;">
+                    <strong style="display: block; margin-bottom: 8px;">💰 Exit Rules</strong>
+                    <ul style="font-size: 13px; color: #475569; margin-left: 16px; line-height: 1.6;">
+                        <li>Always sell a % at each TP tier, never 100% until stop or last TP</li>
+                        <li>Once trailing active, scale out on pumps, re-enter if stop holds</li>
+                        <li>If price drops below TP1 after partial exit: raise stop to TP1 level</li>
+                        <li>If position < 10% remaining: either exit 100% or tighten to -3% trail</li>
+                    </ul>
+                </div>
+
+                <div class="strategy-row trigger">
+                    <strong style="display: block; margin-bottom: 8px;">📈 Volatility Adaptation (ATR-Like)</strong>
+                    <ul style="font-size: 13px; color: #475569; margin-left: 16px; line-height: 1.6;">
+                        <li>High volatility (15min candles 20%+): widen stop to -10%</li>
+                        <li>Low volatility (15min candles 2-5%): tighten stop to -5%</li>
+                        <li>Sideways pump (ATH but flat): hold 100%, stop at -6% from high</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Real-Time Simulator -->
+            <div class="card">
+                <h2 class="section-title">Position Simulator</h2>
+                <div class="alert info">
+                    Test what happens at different prices. Track P&L, stops, and next actions.
+                </div>
+
+                <div class="grid-2">
+                    <div class="input-group">
+                        <label>Simulate Price ($)</label>
+                        <input type="number" id="simPrice" placeholder="0.00002000" step="0.00000001">
+                    </div>
+                    <button class="btn-primary" onclick="simulatePrice()" style="align-self: flex-end;">
+                        Test This Price
+                    </button>
+                </div>
+
+                <div id="simOutput" style="display: none; margin-top: 20px;">
+                    <div class="grid-3">
+                        <div class="stat-box">
+                            <div class="stat-label">Unrealized P&L</div>
+                            <div class="stat-value" id="simGainLoss">+$0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">% From Entry</div>
+                            <div class="stat-value" id="simPercent">+0%</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Status</div>
+                            <div class="stat-value" id="simStatus">LIVE</div>
+                        </div>
+                    </div>
+                    <div id="simActions" style="margin-top: 16px;"></div>
+                </div>
+            </div>
+
+            <!-- Quick Reference Card -->
+            <div class="card" style="background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border: 2px solid #0ea5e9;">
+                <h2 class="section-title" style="border-bottom-color: #0ea5e9;">Quick Reference Checklist</h2>
+                <div style="display: grid; gap: 12px;">
+                    <label style="display: flex; align-items: center; cursor: pointer; font-weight: normal; text-transform: none; letter-spacing: normal;">
+                        <input type="checkbox" style="width: auto; margin-right: 10px; cursor: pointer;">
+                        Set initial stop at entry - <span id="checkSL"></span>
+                    </label>
+                    <label style="display: flex; align-items: center; cursor: pointer; font-weight: normal; text-transform: none; letter-spacing: normal;">
+                        <input type="checkbox" style="width: auto; margin-right: 10px; cursor: pointer;">
+                        Watch local high on DexScreener chart
+                    </label>
+                    <label style="display: flex; align-items: center; cursor: pointer; font-weight: normal; text-transform: none; letter-spacing: normal;">
+                        <input type="checkbox" style="width: auto; margin-right: 10px; cursor: pointer;">
+                        At TP1 (<span id="checkTP1"></span>): sell first batch
+                    </label>
+                    <label style="display: flex; align-items: center; cursor: pointer; font-weight: normal; text-transform: none; letter-spacing: normal;">
+                        <input type="checkbox" style="width: auto; margin-right: 10px; cursor: pointer;">
+                        Move stop to breakeven +2% at +50% gain
+                    </label>
+                    <label style="display: flex; align-items: center; cursor: pointer; font-weight: normal; text-transform: none; letter-spacing: normal;">
+                        <input type="checkbox" style="width: auto; margin-right: 10px; cursor: pointer;">
+                        Activate trailing stop at +100% gain
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Initial Help -->
+        <div id="helpContent" style="display: block;">
+            <div class="card">
+                <h2 class="section-title">How to Use This Tool</h2>
+                <div style="font-size: 14px; color: #475569; line-height: 1.8;">
+                    <p style="margin-bottom: 16px;">
+                        <strong>1. Enter Your Trade:</strong> Fill in entry price, amount, and current price from DexScreener
+                    </p>
+                    <p style="margin-bottom: 16px;">
+                        <strong>2. Get Triggers:</strong> System calculates exact % drops from local high where you act
+                    </p>
+                    <p style="margin-bottom: 16px;">
+                        <strong>3. Execute Partial Exits:</strong> Use profit tiers to lock gains in stages
+                    </p>
+                    <p style="margin-bottom: 16px;">
+                        <strong>4. Trail the Stop:</strong> As price pumps and sets new highs, stop moves closer behind it
+                    </p>
+                    <p style="margin-bottom: 16px;">
+                        <strong>5. Monitor & Adjust:</strong> Use simulator to test price scenarios and verify your plan
+                    </p>
+                    <p style="margin-bottom: 0;">
+                        <strong>6. Track on DexScreener:</strong> Pin "Local High", watch for trigger drops, move stop-loss orders in real time
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function calculateStrategy() {
+            const entryPrice = parseFloat(document.getElementById('entryPrice').value);
+            const entryAmount = parseFloat(document.getElementById('entryAmount').value);
+            const currentPrice = parseFloat(document.getElementById('currentPrice').value);
+            const initialSL = parseFloat(document.getElementById('initialSL').value);
+            const slType = document.getElementById('slType').value;
+
+            if (!entryPrice || !entryAmount || !currentPrice) {
+                alert('Please fill in all fields');
+                return;
+            }
+
+            // Position calculations
+            const entryValue = entryPrice * entryAmount;
+            const currentValue = currentPrice * entryAmount;
+            const gainLoss = currentValue - entryValue;
+            const gainLossPercent = ((currentPrice - entryPrice) / entryPrice) * 100;
+
+            // Update tracker
+            document.getElementById('trackerContainer').style.display = 'block';
+            document.getElementById('trackerPrice').textContent = currentPrice.toFixed(8);
+            document.getElementById('trackerGain').textContent = 
+                `${gainLossPercent >= 0 ? '+' : ''}${gainLossPercent.toFixed(2)}%`;
+            
+            // Track local high (for now, use current price, user updates as needed)
+            const localHigh = Math.max(entryPrice, currentPrice);
+            const dropFromHigh = ((currentPrice - localHigh) / localHigh) * 100;
+            document.getElementById('trackerFromHigh').textContent = 
+                `${dropFromHigh >= 0 ? '+' : ''}${dropFromHigh.toFixed(2)}%`;
+
+            // Position summary
+            document.getElementById('positionValue').textContent = entryValue.toFixed(2);
+            document.getElementById('currentGainLoss').textContent = 
+                `${gainLoss >= 0 ? '+' : ''}$${Math.abs(gainLoss).toFixed(2)}`;
+            document.getElementById('currentGainLoss').className = 
+                `stat-value ${gainLoss >= 0 ? 'positive' : 'negative'}`;
+            document.getElementById('returnPercent').textContent = 
+                `${gainLossPercent >= 0 ? '+' : ''}${gainLossPercent.toFixed(2)}%`;
+            document.getElementById('returnPercent').className = 
+                `stat-value ${gainLossPercent >= 0 ? 'positive' : 'negative'}`;
+
+            // Calculate stop loss levels
+            const initialStopPrice = entryPrice * (1 - initialSL / 100);
+            const stopAtBreakeven = entryPrice * 1.02; // +2% buffer
+
+            // Calculate trigger levels from local high
+            const triggers = [
+                { drop: 3, action: 'Monitor - First warning signal', badge: 'warning' },
+                { drop: 5, action: 'TP1: Sell 20% of position', badge: 'tp', token: 'TP1' },
+                { drop: 8, action: 'Move stop to breakeven +2%', badge: 'stop' },
+                { drop: 12, action: 'TP2: Sell 30% of position', badge: 'tp', token: 'TP2' },
+                { drop: 15, action: 'Consider tighter trailing', badge: 'warning' }
+            ];
+
+            let triggerHTML = '';
+            triggers.forEach(t => {
+                const triggerPrice = localHigh * (1 - t.drop / 100);
+                const badgeClass = t.badge === 'tp' ? 'badge-tp' : t.badge === 'stop' ? 'badge-stop' : 'badge-sl';
+                const badge = t.token ? `<span class="badge ${badgeClass}">${t.token}</span>` : '';
+                
+                triggerHTML += `
+                    <div class="strategy-row ${t.badge === 'tp' ? 'tp' : t.badge === 'stop' ? 'trigger' : 'sl'}">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <strong>-${t.drop}% Drop from ATH</strong>
+                            ${badge}
+                        </div>
+                        <div style="font-size: 13px; margin-bottom: 6px;">
+                            <strong>Price Level:</strong> $${triggerPrice.toFixed(8)} 
+                            <span style="color: #94a3b8; margin-left: 8px;">${((triggerPrice - currentPrice) / currentPrice * 100).toFixed(2)}% 
+                            ${(triggerPrice - currentPrice) > 0 ? 'below' : 'above'} current</span>
+                        </div>
+                        <div style="font-size: 13px; color: #475569;">${t.action}</div>
+                    </div>
+                `;
+            });
+            document.getElementById('triggerLevels').innerHTML = triggerHTML;
+
+            // Calculate profit tiers
+            const profitTiers = [
+                { gain: 50, sell: 20, remaining: 80, stop: 'Move to breakeven +2%' },
+                { gain: 100, sell: 30, remaining: 50, stop: '-8% from new ATH' },
+                { gain: 150, sell: 25, remaining: 25, stop: '-6% from new ATH' },
+                { gain: 200, sell: 100, remaining: 0, stop: 'All sold or trailing -5%' }
+            ];
+
+            let profitHTML = '';
+            profitTiers.forEach(tier => {
+                const tpPrice = entryPrice * (1 + tier.gain / 100);
+                const tokensSold = (entryAmount * tier.sell) / 100;
+                
+                profitHTML += `
+                    <div class="strategy-row tp">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <strong>+${tier.gain}% Gain</strong>
+                            <span class="badge badge-tp">TP${profitTiers.indexOf(tier) + 1}</span>
+                        </div>
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; font-size: 13px;">
+                            <div>
+                                <div style="color: #64748b; margin-bottom: 2px;">Price Target</div>
+                                <div style="font-weight: 600; color: #10b981;">$${tpPrice.toFixed(8)}</div>
+                            </div>
+                            <div>
+                                <div style="color: #64748b; margin-bottom: 2px;">Sell</div>
+                                <div style="font-weight: 600; color: #10b981;">${tier.sell}% (${(tokensSold / 1e6).toFixed(2)}M)</div>
+                            </div>
+                            <div>
+                                <div style="color: #64748b; margin-bottom: 2px;">Remaining</div>
+                                <div style="font-weight: 600; color: #10b981;">${tier.remaining}% (${(entryAmount * tier.remaining / 100 / 1e6).toFixed(2)}M)</div>
+                            </div>
+                        </div>
+                        <div style="font-size: 13px; margin-top: 10px; color: #475569;">
+                            <strong>New Stop:</strong> ${tier.stop}
+                        </div>
+                    </div>
+                `;
+            });
+            document.getElementById('profitTiers').innerHTML = profitHTML;
+
+            // Update phase triggers
+            const phase2Price = entryPrice * 1.50;
+            const phase3Price = entryPrice * 2.0;
+            const phase4Price = entryPrice * 3.0;
+
+            document.getElementById('phase1Stop').textContent = `-${initialSL}%`;
+            document.getElementById('phase2Trigger').textContent = `+50% from entry (at $${phase2Price.toFixed(8)})`;
+            document.getElementById('phase2Stop').textContent = `$${stopAtBreakeven.toFixed(8)}`;
+            document.getElementById('phase3Trigger').textContent = `+100% from entry (at $${phase3Price.toFixed(8)})`;
+            document.getElementById('phase3Stop').textContent = `-8% from new ATH`;
+            document.getElementById('phase4Trigger').textContent = `+200% from entry (at $${phase4Price.toFixed(8)})`;
+            document.getElementById('phase4Stop').textContent = `-5% from new ATH`;
+
+            // Quick reference
+            document.getElementById('checkSL').textContent = `$${initialStopPrice.toFixed(8)}`;
+            document.getElementById('checkTP1').textContent = `$${(entryPrice * 1.05).toFixed(8)}`;
+
+            // Show output, hide help
+            document.getElementById('output').style.display = 'block';
+            document.getElementById('helpContent').style.display = 'none';
+        }
+
+        function simulatePrice() {
+            const entryPrice = parseFloat(document.getElementById('entryPrice').value);
+            const entryAmount = parseFloat(document.getElementById('entryAmount').value);
+            const simPrice = parseFloat(document.getElementById('simPrice').value);
+
+            if (!simPrice || !entryPrice) {
+                alert('Enter a price to simulate');
+                return;
+            }
+
+            const gainPercent = ((simPrice - entryPrice) / entryPrice) * 100;
+            const gainValue = (simPrice - entryPrice) * entryAmount;
+
+            let status = 'LIVE';
+            let actions = '';
+
+            if (gainPercent < -8) {
+                status = 'STOPPED OUT';
+                actions = '<div class="strategy-row sl"><strong>❌ Initial Stop Hit</strong><br>Exit entire position at market. Loss realized.</div>';
+            } else if (gainPercent >= 200) {
+                status = 'AGGRESSIVE TRAILING';
+                actions = '<div class="strategy-row tp"><strong>🔥 200%+ Pump</strong><br>Trailing at -5% from ATH. Expect exit near TP peak or continuation.</div>';
+            } else if (gainPercent >= 100) {
+                status = 'TRAILING ACTIVE';
+                actions = '<div class="strategy-row tp"><strong>📈 100%+ Gain</strong><br>Trailing stop active at -8% from new ATH. Scale out on further pumps.</div>';
+            } else if (gainPercent >= 50) {
+                status = 'BREAKEVEN PROTECTED';
+                actions = '<div class="strategy-row stop"><strong>✅ +50% Checkpoint</strong><br>Stop moved to breakeven +2%. First TP1 (20%) should be sold. Continue holding 80%.</div>';
+            } else if (gainPercent >= 5) {
+                status = 'PROFIT ZONE';
+                actions = '<div class="strategy-row tp"><strong>💰 +5% Target</strong><br>TP1 price reached. Sell 20% to lock gains. Move stop to breakeven.</div>';
+            } else if (gainPercent >= 0) {
+                status = 'PROFITABLE';
+                actions = '<div class="strategy-row trigger"><strong>📊 In Profit</strong><br>Monitor for TP1 at +5% or watch for reversal toward stop.</div>';
+            } else {
+                status = 'UNDER WATER';
+                actions = '<div class="strategy-row sl"><strong>⚠️ Drawdown Zone</strong><br>Price below entry. Wait for recovery to +5% or hit -8% stop loss.</div>';
+            }
+
+            document.getElementById('simGainLoss').textContent = `${gainValue >= 0 ? '+' : ''}$${gainValue.toFixed(2)}`;
+            document.getElementById('simGainLoss').className = `stat-value ${gainValue >= 0 ? 'positive' : 'negative'}`;
+            document.getElementById('simPercent').textContent = `${gainPercent >= 0 ? '+' : ''}${gainPercent.toFixed(2)}%`;
+            document.getElementById('simPercent').className = `stat-value ${gainPercent >= 0 ? 'positive' : 'negative'}`;
+            document.getElementById('simStatus').textContent = status;
+            document.getElementById('simStatus').className = `stat-value ${gainPercent >= 50 ? 'positive' : gainPercent < -5 ? 'negative' : 'warning'}`;
+            document.getElementById('simActions').innerHTML = actions;
+            document.getElementById('simOutput').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
